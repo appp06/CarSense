@@ -34,13 +34,18 @@ if dark_mode:
         "bg": "#111317",
         "sidebar": "#15181E",
         "card": "#171A20",
-        "border": "rgba(255,255,255,0.06)",
-        "border_sub": "rgba(255,255,255,0.05)",
+        "border": "rgba(255,255,255,0.08)",
+        "border_sub": "rgba(255,255,255,0.06)",
         "text": "#E5E7EB",
         "heading": "#F3F4F6",
         "muted": "#9CA3AF",
-        "track": "rgba(255,255,255,0.08)",
+        "track": "rgba(255,255,255,0.09)",
         "placeholder": "#1A1E25",
+        "input_bg": "#1E222B",
+        "btn_bg": "#232833",
+        "btn_hover": "#2C3240",
+        "warn_bg": "rgba(217, 119, 6, 0.16)",
+        "warn_border": "rgba(245, 158, 11, 0.35)",
         "grid": "rgba(255,255,255,0.06)",
         "plotly_template": "plotly_dark",
     }
@@ -49,13 +54,18 @@ else:
         "bg": "#F6F7F9",
         "sidebar": "#FFFFFF",
         "card": "#FFFFFF",
-        "border": "rgba(15,23,42,0.10)",
-        "border_sub": "rgba(15,23,42,0.07)",
+        "border": "rgba(15,23,42,0.12)",
+        "border_sub": "rgba(15,23,42,0.08)",
         "text": "#1F2937",
         "heading": "#111827",
-        "muted": "#6B7280",
-        "track": "rgba(15,23,42,0.08)",
-        "placeholder": "#E5E7EB",
+        "muted": "#4B5563",
+        "track": "rgba(15,23,42,0.10)",
+        "placeholder": "#EEF2F6",
+        "input_bg": "#F3F4F6",
+        "btn_bg": "#FFFFFF",
+        "btn_hover": "#F9FAFB",
+        "warn_bg": "#FEF3C7",
+        "warn_border": "#F59E0B",
         "grid": "rgba(15,23,42,0.08)",
         "plotly_template": "plotly_white",
     }
@@ -63,13 +73,77 @@ else:
 st.markdown(
     f"""
     <style>
-    .stApp {{ background-color: {THEME['bg']}; color: {THEME['text']}; }}
-    [data-testid="stSidebar"] {{ background-color: {THEME['sidebar']}; border-right: 1px solid {THEME['border']}; }}
-    .block-container {{ padding-top: 1.5rem; padding-bottom: 2.5rem; max-width: 1120px; }}
+    .stApp {{
+        background-color: {THEME['bg']};
+        color: {THEME['text']};
+    }}
+    [data-testid="stHeader"] {{
+        background-color: {THEME['bg']};
+    }}
+    [data-testid="stSidebar"] {{
+        background-color: {THEME['sidebar']};
+        border-right: 1px solid {THEME['border']};
+    }}
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] .stMarkdown,
+    [data-testid="stSidebar"] .stMarkdown p,
+    [data-testid="stSidebar"] span {{
+        color: {THEME['text']} !important;
+    }}
+    [data-testid="stSidebar"] h3 {{
+        color: {THEME['heading']} !important;
+    }}
+    .block-container {{
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+        max-width: 1120px;
+    }}
     [data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: {THEME['card']};
         border: 1px solid {THEME['border']} !important;
         border-radius: 8px !important;
+    }}
+    /* Tabs contrast */
+    button[data-baseweb="tab"] {{
+        color: {THEME['muted']} !important;
+    }}
+    button[data-baseweb="tab"][aria-selected="true"] {{
+        color: {THEME['heading']} !important;
+    }}
+    /* Popover & button contrast */
+    div[data-testid="stPopover"] > button,
+    .stButton > button {{
+        background-color: {THEME['btn_bg']} !important;
+        color: {THEME['heading']} !important;
+        border: 1px solid {THEME['border']} !important;
+    }}
+    div[data-testid="stPopover"] > button:hover,
+    .stButton > button:hover {{
+        background-color: {THEME['btn_hover']} !important;
+    }}
+    /* Selectboxes, number inputs & expander */
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div,
+    input[type="number"] {{
+        background-color: {THEME['input_bg']} !important;
+        color: {THEME['heading']} !important;
+        border-color: {THEME['border']} !important;
+    }}
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] details {{
+        background-color: {THEME['card']} !important;
+        color: {THEME['heading']} !important;
+        border-color: {THEME['border']} !important;
+    }}
+    /* Alerts / banners contrast */
+    div[data-testid="stAlert"] {{
+        color: {THEME['heading']} !important;
+        border: 1px solid {THEME['border']} !important;
+    }}
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] span,
+    div[data-testid="stAlert"] strong {{
+        color: {THEME['heading']} !important;
     }}
     .hero-wrap {{ padding: 0.35rem 0; }}
     .hero-title {{ font-size: 1.45rem; font-weight: 650; margin: 0; color: {THEME['heading']}; display: flex; align-items: center; gap: 0.55rem; }}
@@ -77,10 +151,10 @@ st.markdown(
     .stat-label {{ font-size: 0.8rem; color: {THEME['muted']}; margin-bottom: 0.15rem; }}
     .stat-val {{ font-size: 1.25rem; font-weight: 650; color: {THEME['heading']}; font-variant-numeric: tabular-nums; }}
     .stat-note {{ font-size: 0.8rem; color: {THEME['muted']}; margin-top: 0.12rem; font-variant-numeric: tabular-nums; }}
-    .tone-green {{ color: #10B981; }}
+    .tone-green {{ color: #059669; }}
     .tone-amber {{ color: #D97706; }}
-    .tone-red {{ color: #EF4444; }}
-    .tone-blue {{ color: #3B82F6; }}
+    .tone-red {{ color: #DC2626; }}
+    .tone-blue {{ color: #2563EB; }}
     .bar-wrap {{ margin-bottom: 0.85rem; }}
     .bar-head {{ display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 0.28rem; color: {THEME['text']}; }}
     .bar-track {{ width: 100%; height: 7px; background: {THEME['track']}; border-radius: 4px; overflow: hidden; }}
@@ -299,7 +373,7 @@ def recommend_cars(
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_car_image_url(brand: str, model: str, year: int | None = None) -> str | None:
     """Reliable dual-fallback fetcher: Wikipedia summary -> Wikimedia Commons."""
-    headers = {"User-Agent": "BLRAutoCheck/1.0"}
+    headers = {"User-Agent": "CarSense/1.0"}
     key = f"{brand} {model}"
 
     for title in [WIKI_TITLE_OVERRIDES.get(key, key), key, model]:
@@ -335,7 +409,7 @@ def fetch_car_image_url(brand: str, model: str, year: int | None = None) -> str 
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_gallery_images(brand: str, model: str, year: int | None = None, limit: int = 4) -> list[str]:
-    headers = {"User-Agent": "BLRAutoCheck/1.0"}
+    headers = {"User-Agent": "CarSense/1.0"}
     q = f"{year} {brand} {model}" if year else f"{brand} {model}"
     url = (
         f"https://commons.wikimedia.org/w/api.php?action=query&generator=search"
@@ -500,7 +574,7 @@ def sidebar_inputs(specs: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
         owner_count = st.selectbox("Owners", [1, 2, 3], format_func=lambda o: f"{o}{'st' if o == 1 else 'nd' if o == 2 else 'rd'} Owner")
         selected_plate = st.selectbox("Registration plate", [f"{state_short} (Same state)", "Out-of-state plate"])
-        registration_plate = "KA (Karnataka)" if selected_plate.startswith(state_short) else "Non-KA (DL / MH / TN / Other)"
+        registration_plate = "Same State" if selected_plate.startswith(state_short) else "Out-of-State"
         daily_commute_km = st.slider("Daily commute (km)", 5, 60, 20, 1)
 
         st.markdown("---")
@@ -661,7 +735,7 @@ def main() -> None:
             st.warning(f"Out-of-state plate ({state_info['short']}): estimated re-registration tax is **{format_inr(rto['ka_road_tax_inr'])}**. Upfront total: **{format_inr(upfront_total)}**.")
         car_age = 2026 - display_year
         if state_info["ncr_rule"] and ((car_params["fuel_type"] == "Diesel" and car_age >= 8) or (car_params["fuel_type"] == "Petrol" and car_age >= 13)):
-            st.error(f"Delhi NCR rule: this {car_age}-year-old {car_params['fuel_type']} car is near or past the NGT ban limit.")
+            st.error(f"NCR rule: this {car_age}-year-old {car_params['fuel_type']} car is near or past the NGT ban limit.")
         elif state_info["coastal"]:
             st.info(f"{inputs['state_name']}: {state_info['note']}")
 
@@ -676,7 +750,7 @@ def main() -> None:
                             st.markdown(f"- {w}")
                     with lc2:
                         st.markdown(f"**Powertrain:** {lux_info['hp']} HP · {lux_info['power_label']}")
-                        st.markdown(f"**Indian roads:** {lux_info['indian_road_fit']}")
+                        st.markdown(f"**Road fit:** {lux_info['indian_road_fit']}")
                 lux_models = [m for m in LUXURY_SPECS.keys() if m in specs]
                 if len(lux_models) >= 2:
                     with st.popover("Compare luxury cars", use_container_width=True):
@@ -692,7 +766,7 @@ def main() -> None:
                             {"Metric": "Luxury score", na: f"{sa['luxury_score']}/100", nb: f"{sb['luxury_score']}/100"},
                             {"Metric": "Reliability", na: f"{specs[la]['reliability_score']}/5", nb: f"{specs[lb]['reliability_score']}/5"},
                             {"Metric": "Ground clearance", na: f"{specs[la]['ground_clearance_mm']} mm", nb: f"{specs[lb]['ground_clearance_mm']} mm"},
-                            {"Metric": "Indian road fit", na: sa["indian_road_fit"], nb: sb["indian_road_fit"]},
+                            {"Metric": "Road fit", na: sa["indian_road_fit"], nb: sb["indian_road_fit"]},
                         ]), use_container_width=True, hide_index=True)
 
         c_left, c_right = st.columns([1.25, 0.95])
