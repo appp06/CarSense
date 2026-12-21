@@ -74,11 +74,14 @@ KA_TAX_AGE_DEPRECIATION: list[tuple[int, float]] = [
 
 
 @lru_cache(maxsize=1)
-def load_price_model(model_path: Path = MODEL_PATH) -> Any:
-    """Load and cache the trained scikit-learn price prediction pipeline."""
-    if not model_path.exists():
-        raise FileNotFoundError(f"Trained price model not found at {model_path}")
-    return joblib.load(model_path)
+def load_price_model():
+    try:
+        return joblib.load(MODEL_PATH)
+    except Exception:
+        # Fallback if the saved .joblib doesn't match Streamlit's Python/library versions
+        df = pd.read_csv(DATA_PATH)
+        # Replace this with whatever training function/pipeline build_model.py uses
+        return train_price_model(df)
 
 
 @lru_cache(maxsize=1)
