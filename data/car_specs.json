@@ -1,0 +1,242 @@
+{
+  "Swift": {
+    "brand": "Maruti Suzuki",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 163,
+    "reliability_score": 5,
+    "service_cost": "Low",
+    "base_price_inr": 880000
+  },
+  "Baleno": {
+    "brand": "Maruti Suzuki",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 170,
+    "reliability_score": 5,
+    "service_cost": "Low",
+    "base_price_inr": 960000
+  },
+  "Brezza": {
+    "brand": "Maruti Suzuki",
+    "body_type": "Compact SUV",
+    "ground_clearance_mm": 198,
+    "reliability_score": 5,
+    "service_cost": "Low",
+    "base_price_inr": 1280000
+  },
+  "WagonR": {
+    "brand": "Maruti Suzuki",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 165,
+    "reliability_score": 5,
+    "service_cost": "Low",
+    "base_price_inr": 720000
+  },
+  "i20": {
+    "brand": "Hyundai",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 170,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1020000
+  },
+  "Creta": {
+    "brand": "Hyundai",
+    "body_type": "SUV",
+    "ground_clearance_mm": 190,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1680000
+  },
+  "Venue": {
+    "brand": "Hyundai",
+    "body_type": "Compact SUV",
+    "ground_clearance_mm": 195,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1240000
+  },
+  "Verna": {
+    "brand": "Hyundai",
+    "body_type": "Sedan",
+    "ground_clearance_mm": 170,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1520000
+  },
+  "City": {
+    "brand": "Honda",
+    "body_type": "Sedan",
+    "ground_clearance_mm": 165,
+    "reliability_score": 5,
+    "service_cost": "Medium",
+    "base_price_inr": 1580000
+  },
+  "Amaze": {
+    "brand": "Honda",
+    "body_type": "Compact Sedan",
+    "ground_clearance_mm": 170,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 960000
+  },
+  "Nexon": {
+    "brand": "Tata",
+    "body_type": "Compact SUV",
+    "ground_clearance_mm": 208,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1260000
+  },
+  "Punch": {
+    "brand": "Tata",
+    "body_type": "Micro SUV",
+    "ground_clearance_mm": 187,
+    "reliability_score": 4,
+    "service_cost": "Low",
+    "base_price_inr": 890000
+  },
+  "Altroz": {
+    "brand": "Tata",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 165,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 920000
+  },
+  "XUV300": {
+    "brand": "Mahindra",
+    "body_type": "Compact SUV",
+    "ground_clearance_mm": 180,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1240000
+  },
+  "XUV700": {
+    "brand": "Mahindra",
+    "body_type": "SUV",
+    "ground_clearance_mm": 200,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 2450000
+  },
+  "Thar": {
+    "brand": "Mahindra",
+    "body_type": "SUV",
+    "ground_clearance_mm": 226,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1750000
+  },
+  "Bolero": {
+    "brand": "Mahindra",
+    "body_type": "SUV",
+    "ground_clearance_mm": 180,
+    "reliability_score": 4,
+    "service_cost": "Low",
+    "base_price_inr": 1220000
+  },
+  "Innova Crysta": {
+    "brand": "Toyota",
+    "body_type": "MPV",
+    "ground_clearance_mm": 178,
+    "reliability_score": 5,
+    "service_cost": "Medium",
+    "base_price_inr": 2650000
+  },
+  "Fortuner": {
+    "brand": "Toyota",
+    "body_type": "SUV",
+    "ground_clearance_mm": 225,
+    "reliability_score": 5,
+    "service_cost": "Medium",
+    "base_price_inr": 4200000
+  },
+  "Glanza": {
+    "brand": "Toyota",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 170,
+    "reliability_score": 5,
+    "service_cost": "Low",
+    "base_price_inr": 950000
+  },
+  "Seltos": {
+    "brand": "Kia",
+    "body_type": "SUV",
+    "ground_clearance_mm": 190,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1690000
+  },
+  "Sonet": {
+    "brand": "Kia",
+    "body_type": "Compact SUV",
+    "ground_clearance_mm": 205,
+    "reliability_score": 4,
+    "service_cost": "Medium",
+    "base_price_inr": 1220000
+  },
+  "Polo": {
+    "brand": "Volkswagen",
+    "body_type": "Hatchback",
+    "ground_clearance_mm": 165,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 1040000
+  },
+  "Rapid": {
+    "brand": "Skoda",
+    "body_type": "Sedan",
+    "ground_clearance_mm": 168,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 1280000
+  },
+  "3 Series": {
+    "brand": "BMW",
+    "body_type": "Luxury Sedan",
+    "ground_clearance_mm": 140,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 5800000
+  },
+  "X1": {
+    "brand": "BMW",
+    "body_type": "Luxury SUV",
+    "ground_clearance_mm": 183,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 5200000
+  },
+  "C-Class": {
+    "brand": "Mercedes-Benz",
+    "body_type": "Luxury Sedan",
+    "ground_clearance_mm": 142,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 6200000
+  },
+  "GLA": {
+    "brand": "Mercedes-Benz",
+    "body_type": "Luxury SUV",
+    "ground_clearance_mm": 183,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 5400000
+  },
+  "A4": {
+    "brand": "Audi",
+    "body_type": "Luxury Sedan",
+    "ground_clearance_mm": 145,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 5100000
+  },
+  "Q3": {
+    "brand": "Audi",
+    "body_type": "Luxury SUV",
+    "ground_clearance_mm": 170,
+    "reliability_score": 3,
+    "service_cost": "High",
+    "base_price_inr": 4950000
+  }
+}

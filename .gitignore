@@ -1,0 +1,15 @@
+# Python bytecode & caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# OS & logs
+.DS_Store
+*.log
+
+# Note: models/price_model.joblib, data/car_specs.json, and data/blr_used_cars.csv
+# are intentionally tracked for zero-setup Streamlit Community Cloud deployment.
