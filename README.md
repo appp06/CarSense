@@ -6,7 +6,7 @@ I built **CarSense** to answer the practical questions that actually come up whe
 
 ## Why I Built It
 
-When you're shopping used in India (and especially Bengaluru), a "good deal" on paper can turn expensive fast:
+When you're shopping used in India, a "good deal" on paper can turn expensive fast:
 
 1. **Speed breakers & monsoon waterlogging:** Low-slung sedans and hatchbacks (`<= 165 mm` ground clearance) regularly scrape oil sumps and exhausts on steep ramps and unmarked humps.
 2. **Traffic clutch fatigue:** Stop-and-go commutes along Silk Board, Bellandur, and ORR make manuals exhausting and chew through clutch plates early.
