@@ -1,15 +1,15 @@
 """
-Core analysis module for Bengaluru Used Car Evaluation (BLR AutoCheck).
+Core analysis module for CarSense (Indian Used Car Evaluation).
 
 Loads the trained price prediction pipeline (`models/price_model.joblib`),
 vehicle specs (`data/car_specs.json`), and listings (`data/blr_used_cars.csv`) to provide:
-  1. Fair price prediction and deal verdict (`evaluate_price`)
-  2. Feature-by-feature price breakdown (`explain_price_factors`)
-  3. Odometer tampering risk and wear alerts (`analyze_odometer_and_wear`)
-  4. Bengaluru road suitability score and inspection checklist (`calculate_blr_suitability`)
-  5. 3-year Bengaluru running and ownership cost (`calculate_3yr_tco`)
-  6. Out-of-state Karnataka road tax calculator (`calculate_rto_penalty`)
-  7. Same-budget alternative recommendations (`recommend_alternatives`)
+1. Fair price prediction and deal verdict (`evaluate_price`)
+2. Feature-by-feature price breakdown (`explain_price_factors`)
+3. Odometer tampering risk and wear alerts (`analyze_odometer_and_wear`)
+4. Road suitability score and inspection checklist (`calculate_blr_suitability`)
+5. 3-year running and ownership cost (`calculate_3yr_tco`)
+6. Out-of-state road tax calculator (`calculate_rto_penalty`)
+7. Same-budget alternative recommendations (`recommend_alternatives`)
 """
 
 from __future__ import annotations
@@ -36,8 +36,8 @@ VARIANT_MULTIPLIERS: dict[str, float] = {
     "Top End": 1.13,
 }
 
-# Bengaluru retail fuel rates (INR per litre / kg)
-BLR_FUEL_RATES: dict[str, float] = {
+# Reference retail fuel rates (INR per litre / kg)
+INDIA_FUEL_RATES: dict[str, float] = {
     "Petrol": 103.0,
     "Diesel": 89.0,
     "CNG": 85.0,
@@ -54,8 +54,8 @@ BASE_MILEAGE_BY_BODY: dict[str, dict[str, float]] = {
     "MPV": {"Petrol": 11.5, "Diesel": 14.5, "CNG": 17.0},
 }
 
-# Karnataka lifetime tax age-depreciation multipliers
-KA_TAX_AGE_DEPRECIATION: list[tuple[int, float]] = [
+# State lifetime tax age-depreciation multipliers (defaulting to Karnataka-style schedule)
+STATE_TAX_AGE_DEPRECIATION: list[tuple[int, float]] = [
     (2, 0.93),
     (3, 0.87),
     (4, 0.81),
@@ -73,15 +73,53 @@ KA_TAX_AGE_DEPRECIATION: list[tuple[int, float]] = [
 ]
 
 
+def _train_fallback_price_model(dataset_path: Path = DATASET_PATH):
+    """Train a RandomForest pipeline from the bundled CSV when joblib loading fails."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder
+
+    df = pd.read_csv(dataset_path)
+    target_col = "selling_price_inr" if "selling_price_inr" in df.columns else "price_inr"
+    cat_cols = [c for c in ["brand", "model", "variant", "fuel_type", "transmission"] if c in df.columns]
+    num_cols = [c for c in ["year", "owner_count", "km_driven"] if c in df.columns]
+
+    X = df[cat_cols + num_cols]
+    y = df[target_col]
+
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("cat", OneHotEncoder(handle_unknown="ignore"), cat_cols),
+            ("num", "passthrough", num_cols),
+        ]
+    )
+    model = Pipeline(
+        steps=[
+            ("prep", preprocessor),
+            (
+                "rf",
+                RandomForestRegressor(
+                    n_estimators=120,
+                    max_depth=18,
+                    min_samples_leaf=5,
+                    random_state=42,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
+    model.fit(X, y)
+    return model
+
+
 @lru_cache(maxsize=1)
 def load_price_model():
     try:
         return joblib.load(MODEL_PATH)
     except Exception:
         # Fallback if the saved .joblib doesn't match Streamlit's Python/library versions
-        df = pd.read_csv(DATA_PATH)
-        # Replace this with whatever training function/pipeline build_model.py uses
-        return train_price_model(df)
+        return _train_fallback_price_model(DATASET_PATH)
 
 
 @lru_cache(maxsize=1)
@@ -95,7 +133,7 @@ def load_car_specs(specs_path: Path = SPECS_PATH) -> dict[str, dict[str, Any]]:
 
 @lru_cache(maxsize=1)
 def load_listings_dataset(dataset_path: Path = DATASET_PATH) -> pd.DataFrame:
-    """Load and cache the Bengaluru listings CSV dataset."""
+    """Load and cache the listings CSV dataset."""
     if not dataset_path.exists():
         raise FileNotFoundError(f"Listings dataset not found at {dataset_path}")
     return pd.read_csv(dataset_path)
@@ -142,7 +180,7 @@ def evaluate_price(
     asking_price_inr: float,
     variant: str = "Mid",
 ) -> dict[str, Any]:
-    """Predict fair Bengaluru market price and classify the asking price deal verdict."""
+    """Predict fair market price and classify the asking price deal verdict."""
     spec = get_model_specs(model)
     pipeline = load_price_model()
 
@@ -307,7 +345,7 @@ def analyze_odometer_and_wear(
         else:
             rollback_note = (
                 f"Annual usage ({avg_km_per_year:,.0f} km/yr) matches normal "
-                f"Bengaluru {fuel_type} driving patterns."
+                f"Indian {fuel_type} driving patterns."
             )
 
     maintenance_alerts: list[str] = []
@@ -395,12 +433,12 @@ def _build_inspection_checklist(
     if owner_count >= 2:
         checklist.append(
             f"Ownership & RTO check ({owner_count} owners): Verify RC transfer history, "
-            "insurance claims, Karnataka road tax status, and pending e-challans."
+            "insurance claims, state road tax status, and pending e-challans."
         )
 
     fallbacks = [
         "Flood & rust check: Lift boot mat and check spare-wheel well and seat rails for water damage or corrosion.",
-        "RC & legal check: Match chassis/engine numbers against the RC and clear any pending Karnataka e-challans.",
+        "RC & legal check: Match chassis/engine numbers against the RC and clear any pending e-challans.",
         "Rough-road test drive: Drive over broken tarmac to listen for suspension knocks, steering play, or cabin rattles.",
         "Cold-start check: Inspect oil cap for milky residue, check coolant color, and watch exhaust smoke on cold start.",
     ]
@@ -416,7 +454,7 @@ def _build_inspection_checklist(
 def _score_blr_components(
     spec: dict[str, Any], transmission: str
 ) -> tuple[int, int, int, float]:
-    """Compute (clearance_score, traffic_score, reliability_service_score, blr_score)."""
+    """Compute (clearance_score, traffic_score, reliability_service_score, road_score)."""
     gc = int(spec["ground_clearance_mm"])
     reliability = float(spec["reliability_score"])
     service_cost = spec["service_cost"]
@@ -456,12 +494,12 @@ def calculate_blr_suitability(
     rollback_risk: str | None = None,
 ) -> dict[str, Any]:
     """
-    Compute Bengaluru Road Suitability Score (0-100) and a 4-point inspection checklist.
+    Compute Road Suitability Score (0-100) and a 4-point inspection checklist.
 
     Weights:
-      - Ground Clearance Score: 40%
-      - Traffic Fatigue Score: 35%
-      - Reliability & BLR Service Network Score: 25%
+- Ground Clearance Score: 40%
+- Traffic Fatigue Score: 35%
+- Reliability & Service Network Score: 25%
     """
     spec = get_model_specs(model)
     clearance_score, traffic_score, reliability_service_score, blr_score = (
@@ -469,7 +507,7 @@ def calculate_blr_suitability(
     )
 
     if blr_score >= 80:
-        verdict = "BLR Road Warrior"
+        verdict = "Road Warrior"
     elif blr_score >= 60:
         verdict = "City Capable"
     else:
@@ -517,10 +555,10 @@ def calculate_3yr_tco(
     owner_count: int = 1,
 ) -> dict[str, Any]:
     """
-    Estimate 3-year Bengaluru out-of-pocket ownership cost:
-      - Fuel cost at BLR rates with a 20% city-traffic mileage penalty
-      - Expected 3-year maintenance based on service_cost and upcoming km/age wear
-      - Projected 3-year resale depreciation
+    Estimate 3-year out-of-pocket ownership cost:
+- Fuel cost with a 20% city-traffic mileage penalty
+- Expected 3-year maintenance based on service_cost and upcoming km/age wear
+- Projected 3-year resale depreciation
     """
     spec = get_model_specs(model)
     body_type = spec["body_type"]
@@ -531,11 +569,11 @@ def calculate_3yr_tco(
         body_type, {"Petrol": 16.0, "Diesel": 20.0, "CNG": 22.0}
     )[fuel_type]
     tx_factor = 0.92 if transmission == "Automatic" else 1.00
-    # 20% mileage drop for bumper-to-bumper Bengaluru traffic
+    # 20% mileage drop for bumper-to-bumper city traffic
     effective_mileage = round(base_mileage * tx_factor * 0.80, 1)
 
     km_3yr = int(daily_commute_km) * 365 * 3
-    fuel_rate = BLR_FUEL_RATES[fuel_type]
+    fuel_rate = INDIA_FUEL_RATES[fuel_type]
     fuel_cost_3yr = int(round((km_3yr / effective_mileage) * fuel_rate))
 
     annual_routine = {"Low": 10_000, "Medium": 15_000, "High": 24_000}[service_cost]
@@ -600,16 +638,16 @@ def calculate_rto_penalty(
     model: str,
     year: int,
     asking_price_inr: float,
-    registration_plate: str = "KA (Karnataka)",
+    registration_plate: str = "Same State",
     variant: str = "Mid",
 ) -> dict[str, Any]:
     """
-    Calculate mandatory Karnataka lifetime road tax + 11% cess + INR 2,700 RTO/HSRP fees
-    when buying an out-of-state (Non-KA) registered car for Bengaluru use.
+    Calculate estimated out-of-state lifetime road tax + cess + RTO/HSRP fees
+    when re-registering a car in a new state.
     """
     asking_inr = int(round(asking_price_inr))
-    is_non_ka = not registration_plate.startswith("KA")
-    if not is_non_ka:
+    is_out_of_state = not registration_plate.lower().startswith(("same", "local"))
+    if not is_out_of_state:
         return {
             "is_non_ka": False,
             "registration_plate": registration_plate,
@@ -638,7 +676,7 @@ def calculate_rto_penalty(
 
     age = max(REFERENCE_YEAR - int(year), 1)
     age_dep = 0.25
-    for max_age, factor in KA_TAX_AGE_DEPRECIATION:
+    for max_age, factor in STATE_TAX_AGE_DEPRECIATION:
         if age <= max_age:
             age_dep = factor
             break
@@ -744,9 +782,9 @@ def analyze_car(
     asking_price_inr: float,
     variant: str = "Mid",
     daily_commute_km: int = 20,
-    registration_plate: str = "KA (Karnataka)",
+    registration_plate: str = "Same State",
 ) -> dict[str, Any]:
-    """Run full price, odometer/wear, BLR road suitability, TCO, RTO, and alternative analysis."""
+    """Run full price, odometer/wear, road suitability, TCO, RTO, and alternative analysis."""
     spec = get_model_specs(model)
     price_eval = evaluate_price(
         model=model,
@@ -835,7 +873,7 @@ def analyze_car(
 if __name__ == "__main__":
     sample_cars = [
         {
-            "label": "Sample 1: 2019 Honda City Mid Manual (Non-KA plate, low km)",
+            "label": "Sample 1: 2019 Honda City Mid Manual (Out-of-state plate, low km)",
             "params": {
                 "model": "City",
                 "variant": "Mid",
@@ -846,11 +884,11 @@ if __name__ == "__main__":
                 "owner_count": 2,
                 "asking_price_inr": 920_000,
                 "daily_commute_km": 25,
-                "registration_plate": "Non-KA (DL / MH / TN / Other)",
+                "registration_plate": "Out-of-State",
             },
         },
         {
-            "label": "Sample 2: 2021 Tata Nexon Top End Automatic (KA plate)",
+            "label": "Sample 2: 2021 Tata Nexon Top End Automatic (Same-state plate)",
             "params": {
                 "model": "Nexon",
                 "variant": "Top End",
@@ -861,7 +899,7 @@ if __name__ == "__main__":
                 "owner_count": 1,
                 "asking_price_inr": 980_000,
                 "daily_commute_km": 20,
-                "registration_plate": "KA (Karnataka)",
+                "registration_plate": "Same State",
             },
         },
     ]
