@@ -332,7 +332,7 @@ def apply_pending_example() -> None:
         sync_compare_from_listing(example)
 
 
-def render_result(listing: dict[str, Any], target_slot: Any) -> None:
+def render_result(listing: dict[str, Any]) -> None:
     analysis = analyze_car(**listing)
     price_eval = analysis["price_evaluation"]
     breakdown = analysis["price_breakdown"]
@@ -363,89 +363,88 @@ def render_result(listing: dict[str, Any], target_slot: Any) -> None:
         headline = "Asking above estimate. Negotiate or walk away."
         tone = "warning"
 
-    with target_slot.container():
-        top_left, top_right = st.columns([1, 2.4])
-        with top_left:
-            img_url = fetch_car_image_url(car_spec["brand"], listing["model"], listing["year"])
-            if img_url:
-                st.image(img_url, caption="Representative image", use_container_width=True)
-        with top_right:
-            msg = (
-                f"**{headline}** Seller asks {format_lakhs(ask_price)}; "
-                f"simulated estimate is {format_lakhs(fair_price)}."
-            )
-            if tone == "success":
-                st.success(msg)
-            elif tone == "warning":
-                st.warning(msg)
-            else:
-                st.error(msg)
+    top_left, top_right = st.columns([1, 2.4])
+    with top_left:
+        img_url = fetch_car_image_url(car_spec["brand"], listing["model"], listing["year"])
+        if img_url:
+            st.image(img_url, caption="Representative image", use_container_width=True)
+    with top_right:
+        msg = (
+            f"**{headline}** Seller asks {format_lakhs(ask_price)}; "
+            f"simulated estimate is {format_lakhs(fair_price)}."
+        )
+        if tone == "success":
+            st.success(msg)
+        elif tone == "warning":
+            st.warning(msg)
+        else:
+            st.error(msg)
 
-            logo_url = BRAND_LOGOS.get(car_spec["brand"])
-            title_html = (
-                f"<div style='display:flex;align-items:center;gap:10px;margin:4px 0 8px 0;'>"
-                + (f"<img src='{logo_url}' style='height:26px;width:auto;background:#fff;padding:3px 6px;border-radius:6px;' />" if logo_url else "")
-                + f"<span style='font-size:1.15rem;font-weight:700;'>{listing['year']} {car_spec['brand']} {listing['model']} ({listing['variant']})</span>"
-                + "</div>"
-            )
-            st.markdown(title_html, unsafe_allow_html=True)
-            st.markdown(
-                f"{listing['km_driven']:,} km · {listing['fuel_type']} · {listing['transmission']} · "
-                f"Ground clearance: {car_spec['ground_clearance_mm']} mm\n\n"
-                f"- **Meter tampering risk:** {rollback_risk} ({odo['avg_km_per_year']:,.0f} km/yr)\n"
-                f"- **Bengaluru road fit:** {plain_blr_verdict(blr['verdict'])}"
-            )
+        logo_url = BRAND_LOGOS.get(car_spec["brand"])
+        title_html = (
+            f"<div style='display:flex;align-items:center;gap:10px;margin:4px 0 8px 0;'>"
+            + (f"<img src='{logo_url}' style='height:26px;width:auto;background:#fff;padding:3px 6px;border-radius:6px;' />" if logo_url else "")
+            + f"<span style='font-size:1.15rem;font-weight:700;'>{listing['year']} {car_spec['brand']} {listing['model']} ({listing['variant']})</span>"
+            + "</div>"
+        )
+        st.markdown(title_html, unsafe_allow_html=True)
+        st.markdown(
+            f"{listing['km_driven']:,} km · {listing['fuel_type']} · {listing['transmission']} · "
+            f"Ground clearance: {car_spec['ground_clearance_mm']} mm\n\n"
+            f"- **Meter tampering risk:** {rollback_risk} ({odo['avg_km_per_year']:,.0f} km/yr)\n"
+            f"- **Bengaluru road fit:** {plain_blr_verdict(blr['verdict'])}"
+        )
 
-        if rto["is_non_ka"]:
-            st.warning(
-                f"Out-of-state plate: estimated Karnataka re-registration tax is "
-                f"**{format_inr(rto['ka_road_tax_inr'])}** (upfront total ~{format_inr(rto['total_upfront_cost_inr'])})."
-            )
+    if rto["is_non_ka"]:
+        st.warning(
+            f"Out-of-state plate: estimated Karnataka re-registration tax is "
+            f"**{format_inr(rto['ka_road_tax_inr'])}** (upfront total ~{format_inr(rto['total_upfront_cost_inr'])})."
+        )
 
+    with st.container(border=True):
+        st.subheader("Before you pay — inspection checklist")
+        checked = sum(
+            1
+            for i, item in enumerate(blr["inspection_checklist"], 1)
+            if st.checkbox(item, key=f"chk_{listing['model']}_{listing['year']}_{i}")
+        )
+        st.progress(checked / max(1, len(blr["inspection_checklist"])), text=f"{checked}/{len(blr['inspection_checklist'])} checked")
+
+    with st.container(border=True):
+        st.subheader("Monthly cash cost")
+        upfront = rto["total_upfront_cost_inr"] if rto["is_non_ka"] else ask_price
+        with st.expander("Adjust loan assumptions"):
+            down_pct = st.slider("Down payment (%)", 10, 100, 20, 5)
+            rate = st.slider("Interest rate (%)", 7.5, 14.0, 9.5, 0.25)
+            years = st.selectbox("Loan tenure (years)", [3, 4, 5, 6, 7], index=2)
+
+        down_inr = upfront * (down_pct / 100.0)
+        emi = calc_monthly_emi(upfront - down_inr, rate, years)
+        monthly_running = (tco["fuel_cost_3yr"] + tco["maintenance_cost_3yr"]) / 36.0
+        total_monthly = emi + monthly_running
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric("EMI + fuel + maintenance", f"{format_inr(total_monthly)}/mo")
+        m2.metric("Estimated EMI", f"{format_inr(emi)}/mo")
+        m3.metric("Fuel + service avg", f"{format_inr(monthly_running)}/mo")
+        st.caption("Insurance not included. Depreciation is excluded so you aren't double-counting the car price.")
+
+    with st.expander("See the maths"):
+        st.write(f"- Starting estimate: {format_inr(breakdown.get('base_price_inr', fair_price))}")
+        for row in breakdown["factors"][:-1]:
+            if row["impact_inr"] != 0:
+                st.write(f"- {plain_label(row['label'])}: {format_inr(row['impact_inr'])}")
+        st.write(f"- **Final estimate:** {format_inr(fair_price)}")
+        st.plotly_chart(build_tco_bar(tco), use_container_width=True)
+
+    if analysis["alternatives"]:
         with st.container(border=True):
-            st.subheader("Before you pay — inspection checklist")
-            checked = sum(
-                1
-                for i, item in enumerate(blr["inspection_checklist"], 1)
-                if st.checkbox(item, key=f"chk_{listing['model']}_{listing['year']}_{i}")
-            )
-            st.progress(checked / max(1, len(blr["inspection_checklist"])), text=f"{checked}/{len(blr['inspection_checklist'])} checked")
-
-        with st.container(border=True):
-            st.subheader("Monthly cash cost")
-            upfront = rto["total_upfront_cost_inr"] if rto["is_non_ka"] else ask_price
-            with st.expander("Adjust loan assumptions"):
-                down_pct = st.slider("Down payment (%)", 10, 100, 20, 5)
-                rate = st.slider("Interest rate (%)", 7.5, 14.0, 9.5, 0.25)
-                years = st.selectbox("Loan tenure (years)", [3, 4, 5, 6, 7], index=2)
-
-            down_inr = upfront * (down_pct / 100.0)
-            emi = calc_monthly_emi(upfront - down_inr, rate, years)
-            monthly_running = (tco["fuel_cost_3yr"] + tco["maintenance_cost_3yr"]) / 36.0
-            total_monthly = emi + monthly_running
-
-            m1, m2, m3 = st.columns(3)
-            m1.metric("EMI + fuel + maintenance", f"{format_inr(total_monthly)}/mo")
-            m2.metric("Estimated EMI", f"{format_inr(emi)}/mo")
-            m3.metric("Fuel + service avg", f"{format_inr(monthly_running)}/mo")
-            st.caption("Insurance not included. Depreciation is excluded so you aren't double-counting the car price.")
-
-        with st.expander("See the maths"):
-            st.write(f"- Starting estimate: {format_inr(breakdown.get('base_price_inr', fair_price))}")
-            for row in breakdown["factors"][:-1]:
-                if row["impact_inr"] != 0:
-                    st.write(f"- {plain_label(row['label'])}: {format_inr(row['impact_inr'])}")
-            st.write(f"- **Final estimate:** {format_inr(fair_price)}")
-            st.plotly_chart(build_tco_bar(tco), use_container_width=True)
-
-        if analysis["alternatives"]:
-            with st.container(border=True):
-                st.subheader("Other models to search for")
-                alt_df = pd.DataFrame(analysis["alternatives"])
-                alt_df["Model"] = alt_df["brand"] + " " + alt_df["model"]
-                alt_df["Est. Price"] = alt_df["price_inr"].map(format_inr)
-                alt_df["Spec"] = alt_df["year"].astype(str) + " · " + alt_df["fuel_type"] + " · " + alt_df["transmission"]
-                st.dataframe(alt_df[["Model", "Spec", "Est. Price"]], use_container_width=True, hide_index=True)
+            st.subheader("Other models to search for")
+            alt_df = pd.DataFrame(analysis["alternatives"])
+            alt_df["Model"] = alt_df["brand"] + " " + alt_df["model"]
+            alt_df["Est. Price"] = alt_df["price_inr"].map(format_inr)
+            alt_df["Spec"] = alt_df["year"].astype(str) + " · " + alt_df["fuel_type"] + " · " + alt_df["transmission"]
+            st.dataframe(alt_df[["Model", "Spec", "Est. Price"]], use_container_width=True, hide_index=True)
 
 
 def main() -> None:
@@ -460,8 +459,6 @@ def main() -> None:
     tab_eval, tab_compare, tab_find = st.tabs(["Check a car", "Compare two", "Find a car"])
 
     with tab_eval:
-        verdict_slot = st.empty()
-
         include_lux = st.toggle("Include luxury brands (BMW, Audi, Mercedes)", key="include_luxury_form")
         models = sorted_model_keys(specs, include_luxury=include_lux)
         if st.session_state.form_model not in models:
@@ -530,12 +527,13 @@ def main() -> None:
                 st.session_state.checked_listing = listing_new
                 sync_compare_from_listing(listing_new)
 
+        st.divider()
         if st.session_state.price_error:
-            verdict_slot.error(st.session_state.price_error)
+            st.error(st.session_state.price_error)
         elif st.session_state.checked_listing:
-            render_result(st.session_state.checked_listing, verdict_slot)
+            render_result(st.session_state.checked_listing)
         else:
-            verdict_slot.info("Pick a car above and click **Check this car**, or click **Try an example**.")
+            st.info("Pick a car above and click **Check this car**, or click **Try an example**.")
 
     with tab_compare:
         st.subheader("Compare two cars")
@@ -570,7 +568,7 @@ def main() -> None:
             pa = st.number_input("Price A (₹)", min_value=100000, max_value=50000000, step=10000, key="cmp_pa")
             img_a = fetch_car_image_url(specs[ma]["brand"], ma, int(ya))
             if img_a:
-                st.image(img_a, width=220, caption="Representative image")
+                st.image(img_a, use_container_width=True, caption="Representative image")
         with cb:
             st.markdown("**Car B**")
             default_b = all_models.index("Nexon") if "Nexon" in all_models else 0
@@ -580,7 +578,7 @@ def main() -> None:
             pb = st.number_input("Price B (₹)", min_value=100000, max_value=50000000, value=960000, step=10000, key="cmp_pb")
             img_b = fetch_car_image_url(specs[mb]["brand"], mb, int(yb))
             if img_b:
-                st.image(img_b, width=220, caption="Representative image")
+                st.image(img_b, use_container_width=True, caption="Representative image")
 
         resa = analyze_car(
             model=ma,
