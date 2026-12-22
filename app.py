@@ -35,7 +35,22 @@ SEATS_MAP: dict[str, int] = {
     "X5": 7,
 }
 
-# Per-model realistic powertrain options to avoid impossible combinations
+BRAND_LOGOS: dict[str, str] = {
+    "Maruti Suzuki": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Suzuki_logo_2.svg/120px-Suzuki_logo_2.svg.png",
+    "Hyundai": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Hyundai_Motor_Company_logo.svg/120px-Hyundai_Motor_Company_logo.svg.png",
+    "Honda": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Honda.svg/120px-Honda.svg.png",
+    "Tata": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Tata_logo.svg/120px-Tata_logo.svg.png",
+    "Mahindra": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Mahindra_Rise_New_Logo.svg/120px-Mahindra_Rise_New_Logo.svg.png",
+    "Toyota": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Toyota.svg/120px-Toyota.svg.png",
+    "Kia": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Kia-logo.svg/120px-Kia-logo.svg.png",
+    "Volkswagen": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Volkswagen_logo_2019.svg/120px-Volkswagen_logo_2019.svg.png",
+    "Skoda": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Skoda_2022_logo.svg/120px-Skoda_2022_logo.svg.png",
+    "BMW": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/BMW.svg/120px-BMW.svg.png",
+    "Mercedes-Benz": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Mercedes-Logo.svg/120px-Mercedes-Logo.svg.png",
+    "Audi": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Audi-Logo_2016.svg/120px-Audi-Logo_2016.svg.png",
+    "Volvo": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Volvo-Iron-Mark-Black.svg/120px-Volvo-Iron-Mark-Black.svg.png",
+}
+
 MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
     "Thar": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
     "Bolero": {"fuels": ["Diesel"], "gearboxes": ["Manual"]},
@@ -263,32 +278,35 @@ def init_state(specs: dict[str, dict[str, Any]]) -> None:
         st.session_state.form_plate = "KA (Same state)"
 
 
-def load_example_into_state() -> None:
-    st.session_state.include_luxury_form = False
-    st.session_state.form_model = "City"
-    st.session_state.form_year = 2019
-    st.session_state.form_variant = "Mid"
-    st.session_state.form_km = 42000
-    st.session_state.form_price = 870000
-    st.session_state.form_owners = 1
-    st.session_state.form_plate = "KA (Same state)"
-    st.session_state.checked_listing = {
-        "model": "City",
-        "variant": "Mid",
-        "year": 2019,
-        "km_driven": 42000,
-        "fuel_type": "Petrol",
-        "transmission": "Manual",
-        "owner_count": 1,
-        "asking_price_inr": 870000,
-        "daily_commute_km": 20,
-        "registration_plate": "KA (Karnataka)",
-    }
+def apply_pending_example() -> None:
+    if st.session_state.pop("_load_example", False):
+        st.session_state.include_luxury_form = False
+        st.session_state.form_model = "City"
+        st.session_state.form_year = 2019
+        st.session_state.form_variant = "Mid"
+        st.session_state.form_km = 42000
+        st.session_state.form_price = 870000
+        st.session_state.form_owners = 1
+        st.session_state.form_plate = "KA (Same state)"
+        st.session_state.checked_listing = {
+            "model": "City",
+            "variant": "Mid",
+            "year": 2019,
+            "km_driven": 42000,
+            "fuel_type": "Petrol",
+            "transmission": "Manual",
+            "owner_count": 1,
+            "asking_price_inr": 870000,
+            "daily_commute_km": 20,
+            "registration_plate": "KA (Karnataka)",
+        }
 
 
 def main() -> None:
     specs = get_specs()
     market_df = get_market_data()
+    # Apply example BEFORE any widgets are created so Streamlit never throws WidgetAlreadyInstantiatedError
+    apply_pending_example()
     init_state(specs)
 
     st.title("Should you buy this used car?")
@@ -347,12 +365,12 @@ def main() -> None:
             example_clicked = b2.form_submit_button("Try an example", use_container_width=True)
 
         if example_clicked:
-            load_example_into_state()
+            st.session_state._load_example = True
             st.rerun()
 
         if submitted:
             base_est = int(round(specs[model].get("base_price_inr", 1000000) * 0.55 / 10000) * 10000)
-            effective_price = int(asking_price) if int(asking_price) > 0 else max(150000, base_est)
+            effective_price = int(asking_price) if int(asking_price) >= 100000 else max(150000, base_est)
             st.session_state.checked_listing = {
                 "model": model,
                 "variant": variant,
@@ -384,7 +402,6 @@ def main() -> None:
         ask_price = price_eval["asking_price_inr"]
         rollback_risk = odo["odometer_rollback_risk"]
 
-        # Never show a green "buy" signal if meter tampering risk is High
         if rollback_risk == "High":
             headline = "Pause and verify mileage before paying."
             tone = "error"
@@ -412,12 +429,17 @@ def main() -> None:
             else:
                 st.error(msg)
 
-            st.markdown(
-                f"**{listing['year']} {car_spec['brand']} {listing['model']} ({listing['variant']})** · "
-                f"{listing['km_driven']:,} km · {listing['fuel_type']} · {listing['transmission']} · "
-                f"Ground clearance: {car_spec['ground_clearance_mm']} mm"
+            logo_url = BRAND_LOGOS.get(car_spec["brand"])
+            title_html = (
+                f"<div style='display:flex;align-items:center;gap:10px;margin:4px 0 8px 0;'>"
+                + (f"<img src='{logo_url}' style='height:26px;width:auto;background:#fff;padding:3px 6px;border-radius:6px;' />" if logo_url else "")
+                + f"<span style='font-size:1.15rem;font-weight:700;'>{listing['year']} {car_spec['brand']} {listing['model']} ({listing['variant']})</span>"
+                + "</div>"
             )
+            st.markdown(title_html, unsafe_allow_html=True)
             st.markdown(
+                f"{listing['km_driven']:,} km · {listing['fuel_type']} · {listing['transmission']} · "
+                f"Ground clearance: {car_spec['ground_clearance_mm']} mm\n\n"
                 f"- **Meter tampering risk:** {rollback_risk} ({odo['avg_km_per_year']:,.0f} km/yr)\n"
                 f"- **Bengaluru road fit:** {blr['verdict']}"
             )
@@ -428,7 +450,6 @@ def main() -> None:
                 f"**{format_inr(rto['ka_road_tax_inr'])}** (upfront total ~{format_inr(rto['total_upfront_cost_inr'])})."
             )
 
-        # 1. Inspection checklist right after verdict
         with st.container(border=True):
             st.subheader("Before you pay — inspection checklist")
             checked = sum(
@@ -438,7 +459,6 @@ def main() -> None:
             )
             st.progress(checked / max(1, len(blr["inspection_checklist"])), text=f"{checked}/{len(blr['inspection_checklist'])} checked")
 
-        # 2. Monthly cost (NO depreciation double-counting)
         with st.container(border=True):
             st.subheader("Monthly cash cost")
             upfront = rto["total_upfront_cost_inr"] if rto["is_non_ka"] else ask_price
@@ -458,14 +478,12 @@ def main() -> None:
             m3.metric("Fuel + service avg", f"{format_inr(monthly_running)}/mo")
             st.caption("Insurance not included. Depreciation is excluded so you aren't double-counting the car price.")
 
-        # 3. Optional "See the maths" expander
         with st.expander("See the maths"):
             for row in breakdown["factors"][:-1]:
                 if row["impact_inr"] != 0:
                     st.write(f"- {plain_label(row['label'])}: {format_inr(row['impact_inr'])}")
             st.plotly_chart(build_tco_bar(tco), use_container_width=True)
 
-        # 4. Other models to search for (not real listings)
         if analysis["alternatives"]:
             with st.container(border=True):
                 st.subheader("Other models to search for")
@@ -489,6 +507,7 @@ def main() -> None:
             "daily_commute_km": 20,
             "registration_plate": "KA (Karnataka)",
         }
+        safe_price_a = max(100000, int(base_a["asking_price_inr"]))
         all_models = sorted_model_keys(specs, include_luxury=True)
         ca, cb = st.columns(2)
         with ca:
@@ -496,7 +515,10 @@ def main() -> None:
             ma = st.selectbox("Model A", all_models, index=all_models.index(base_a["model"]) if base_a["model"] in all_models else 0, key="cmp_ma")
             ya = st.number_input("Year A", 2014, 2025, base_a["year"], key="cmp_ya")
             kma = st.number_input("KM A", 1000, 250000, base_a["km_driven"], 1000, key="cmp_kma")
-            pa = st.number_input("Price A (₹)", 100000, 12000000, base_a["asking_price_inr"], 10000, key="cmp_pa")
+            pa = st.number_input("Price A (₹)", 100000, 12000000, safe_price_a, 10000, key="cmp_pa")
+            img_a = fetch_car_image_url(specs[ma]["brand"], ma, int(ya))
+            if img_a:
+                st.image(img_a, caption=f"{specs[ma]['brand']} {ma} (representative image)", use_container_width=True)
         with cb:
             st.markdown("**Car B**")
             default_b = all_models.index("Nexon") if "Nexon" in all_models else 0
@@ -504,6 +526,9 @@ def main() -> None:
             yb = st.number_input("Year B", 2014, 2025, 2021, key="cmp_yb")
             kmb = st.number_input("KM B", 1000, 250000, 42000, 1000, key="cmp_kmb")
             pb = st.number_input("Price B (₹)", 100000, 12000000, 960000, 10000, key="cmp_pb")
+            img_b = fetch_car_image_url(specs[mb]["brand"], mb, int(yb))
+            if img_b:
+                st.image(img_b, caption=f"{specs[mb]['brand']} {mb} (representative image)", use_container_width=True)
 
         resa = analyze_car(model=ma, variant="Mid", year=int(ya), km_driven=int(kma), fuel_type=base_a["fuel_type"], transmission=base_a["transmission"], owner_count=1, asking_price_inr=int(pa), daily_commute_km=20, registration_plate="KA (Karnataka)")
         resb = analyze_car(model=mb, variant="Mid", year=int(yb), km_driven=int(kmb), fuel_type="Petrol", transmission="Automatic", owner_count=1, asking_price_inr=int(pb), daily_commute_km=20, registration_plate="KA (Karnataka)")
