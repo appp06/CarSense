@@ -25,7 +25,7 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "blr_used_cars.csv"
 
-LUXURY_BRANDS = {"BMW", "Mercedes-Benz", "Audi", "Volvo"}
+LUXURY_BRANDS = {"BMW", "Mercedes-Benz", "Audi"}
 
 SEATS_MAP: dict[str, int] = {
     "Innova Crysta": 7,
@@ -48,7 +48,6 @@ BRAND_LOGOS: dict[str, str] = {
     "BMW": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/BMW.svg/120px-BMW.svg.png",
     "Mercedes-Benz": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/90/Mercedes-Logo.svg/120px-Mercedes-Logo.svg.png",
     "Audi": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Audi-Logo_2016.svg/120px-Audi-Logo_2016.svg.png",
-    "Volvo": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Volvo-Iron-Mark-Black.svg/120px-Volvo-Iron-Mark-Black.svg.png",
 }
 
 MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
@@ -298,14 +297,13 @@ def apply_pending_example() -> None:
             "owner_count": 1,
             "asking_price_inr": 870000,
             "daily_commute_km": 20,
-            "registration_plate": "KA (Karnataka)",
+            "registration_plate": "KA",
         }
 
 
 def main() -> None:
     specs = get_specs()
     market_df = get_market_data()
-    # Apply example BEFORE any widgets are created so Streamlit never throws WidgetAlreadyInstantiatedError
     apply_pending_example()
     init_state(specs)
 
@@ -315,7 +313,7 @@ def main() -> None:
     tab_eval, tab_compare, tab_find = st.tabs(["Check a car", "Compare two", "Find a car"])
 
     with tab_eval:
-        include_lux = st.toggle("Include luxury brands (BMW, Audi, Mercedes, Volvo)", key="include_luxury_form")
+        include_lux = st.toggle("Include luxury brands (BMW, Audi, Mercedes)", key="include_luxury_form")
         models = sorted_model_keys(specs, include_luxury=include_lux)
         if st.session_state.form_model not in models:
             st.session_state.form_model = models[0]
@@ -381,7 +379,7 @@ def main() -> None:
                 "owner_count": int(owner_count),
                 "asking_price_inr": effective_price,
                 "daily_commute_km": int(daily_commute_km),
-                "registration_plate": "KA (Karnataka)" if plate_choice.startswith("KA") else "Non-KA (DL / MH / TN / Other)",
+                "registration_plate": "KA" if plate_choice.startswith("KA") else "Non-KA (DL / MH / TN / Other)",
             }
 
         listing = st.session_state.checked_listing
@@ -505,7 +503,7 @@ def main() -> None:
             "owner_count": 1,
             "asking_price_inr": 870000,
             "daily_commute_km": 20,
-            "registration_plate": "KA (Karnataka)",
+            "registration_plate": "KA",
         }
         safe_price_a = max(100000, int(base_a["asking_price_inr"]))
         all_models = sorted_model_keys(specs, include_luxury=True)
@@ -530,8 +528,8 @@ def main() -> None:
             if img_b:
                 st.image(img_b, caption=f"{specs[mb]['brand']} {mb} (representative image)", use_container_width=True)
 
-        resa = analyze_car(model=ma, variant="Mid", year=int(ya), km_driven=int(kma), fuel_type=base_a["fuel_type"], transmission=base_a["transmission"], owner_count=1, asking_price_inr=int(pa), daily_commute_km=20, registration_plate="KA (Karnataka)")
-        resb = analyze_car(model=mb, variant="Mid", year=int(yb), km_driven=int(kmb), fuel_type="Petrol", transmission="Automatic", owner_count=1, asking_price_inr=int(pb), daily_commute_km=20, registration_plate="KA (Karnataka)")
+        resa = analyze_car(model=ma, variant="Mid", year=int(ya), km_driven=int(kma), fuel_type=base_a["fuel_type"], transmission=base_a["transmission"], owner_count=1, asking_price_inr=int(pa), daily_commute_km=20, registration_plate="KA")
+        resb = analyze_car(model=mb, variant="Mid", year=int(yb), km_driven=int(kmb), fuel_type="Petrol", transmission="Automatic", owner_count=1, asking_price_inr=int(pb), daily_commute_km=20, registration_plate="KA")
 
         diff_a = resa["price_evaluation"]["price_diff_pct"]
         diff_b = resb["price_evaluation"]["price_diff_pct"]
