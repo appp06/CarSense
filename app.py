@@ -50,6 +50,7 @@ BRAND_LOGOS: dict[str, str] = {
     "Audi": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Audi-Logo_2016.svg/120px-Audi-Logo_2016.svg.png",
 }
 
+# Realistic per-model options (includes Honda City Diesel for 2014-2025 range)
 MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
     "Thar": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
     "Bolero": {"fuels": ["Diesel"], "gearboxes": ["Manual"]},
@@ -57,11 +58,14 @@ MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
     "Innova Crysta": {"fuels": ["Diesel", "Petrol"], "gearboxes": ["Manual", "Automatic"]},
     "WagonR": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
     "Swift": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
-    "Baleno": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
-    "City": {"fuels": ["Petrol"], "gearboxes": ["Manual", "Automatic"]},
-    "Amaze": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
+    "Baleno": {"fuels": ["Petrol"], "gearboxes": ["Manual", "Automatic"]},
+    "Brezza": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
+    "City": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
+    "Amaze": {"fuels": ["Petrol", "Diesel", "CNG"], "gearboxes": ["Manual", "Automatic"]},
+    "Nexon": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
+    "i20": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
 }
-DEFAULT_POWERTRAIN = {"fuels": ["Petrol", "Diesel", "CNG"], "gearboxes": ["Manual", "Automatic"]}
+DEFAULT_POWERTRAIN = {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]}
 
 WIKI_TITLE_OVERRIDES = {
     "Maruti Suzuki Swift": "Suzuki Swift",
@@ -71,7 +75,7 @@ WIKI_TITLE_OVERRIDES = {
     "Toyota Innova Crysta": "Toyota Innova",
     "Toyota Glanza": "Suzuki Baleno (2015)",
     "Skoda Rapid": "Škoda Rapid (India)",
-    "Honda City": "Honda City",
+    "Honda City": "Honda City (sixth generation)",
     "Tata Nexon": "Tata Nexon",
     "Mahindra Thar": "Mahindra Thar",
 }
@@ -146,6 +150,11 @@ def fetch_car_image_url(brand: str, model: str, year: int | None = None) -> str 
     return None
 
 
+def is_valid_powertrain(model: str, fuel: str, gearbox: str) -> bool:
+    pt = MODEL_POWERTRAINS.get(model, DEFAULT_POWERTRAIN)
+    return fuel in pt["fuels"] and gearbox in pt["gearboxes"]
+
+
 def recommend_cars(
     market_df: pd.DataFrame,
     specs: dict[str, dict[str, Any]],
@@ -174,6 +183,7 @@ def recommend_cars(
     if tx_pref != "Any":
         df = df[df["transmission"] == tx_pref]
 
+    df = df[df.apply(lambda r: is_valid_powertrain(r["model"], r["fuel_type"], r["transmission"]), axis=1)]
     df = df[(df["selling_price_inr"] <= budget_max) & (df["selling_price_inr"] >= budget_max * 0.35)]
     if df.empty:
         return df
@@ -255,9 +265,27 @@ def plain_label(label: str) -> str:
     return label
 
 
+def plain_blr_verdict(verdict: str) -> str:
+    mapping = {
+        "Scrape & Clutch Warning": "Low car: may scrape on big speed breakers. Manual: tiring in traffic.",
+        "Road Warrior": "High clearance for potholes and speed breakers.",
+        "City Capable": "Easy in Bengaluru traffic; watch deep craters.",
+    }
+    return mapping.get(verdict, verdict)
+
+
+def sync_compare_from_listing(listing: dict[str, Any]) -> None:
+    st.session_state.cmp_ma = listing["model"]
+    st.session_state.cmp_ya = int(listing["year"])
+    st.session_state.cmp_kma = int(listing["km_driven"])
+    st.session_state.cmp_pa = max(100000, int(listing["asking_price_inr"]))
+
+
 def init_state(specs: dict[str, dict[str, Any]]) -> None:
     if "checked_listing" not in st.session_state:
         st.session_state.checked_listing = None
+    if "price_error" not in st.session_state:
+        st.session_state.price_error = None
     if "include_luxury_form" not in st.session_state:
         st.session_state.include_luxury_form = False
     if "form_model" not in st.session_state:
@@ -270,24 +298,16 @@ def init_state(specs: dict[str, dict[str, Any]]) -> None:
     if "form_km" not in st.session_state:
         st.session_state.form_km = 42000
     if "form_price" not in st.session_state:
-        st.session_state.form_price = 0
+        st.session_state.form_price = 870000
     if "form_owners" not in st.session_state:
         st.session_state.form_owners = 1
     if "form_plate" not in st.session_state:
-        st.session_state.form_plate = "KA (Same state)"
+        st.session_state.form_plate = "Same State"
 
 
 def apply_pending_example() -> None:
     if st.session_state.pop("_load_example", False):
-        st.session_state.include_luxury_form = False
-        st.session_state.form_model = "City"
-        st.session_state.form_year = 2019
-        st.session_state.form_variant = "Mid"
-        st.session_state.form_km = 42000
-        st.session_state.form_price = 870000
-        st.session_state.form_owners = 1
-        st.session_state.form_plate = "KA (Same state)"
-        st.session_state.checked_listing = {
+        example = {
             "model": "City",
             "variant": "Mid",
             "year": 2019,
@@ -297,119 +317,53 @@ def apply_pending_example() -> None:
             "owner_count": 1,
             "asking_price_inr": 870000,
             "daily_commute_km": 20,
-            "registration_plate": "KA",
+            "registration_plate": "Same State",
         }
+        st.session_state.include_luxury_form = False
+        st.session_state.form_model = example["model"]
+        st.session_state.form_year = example["year"]
+        st.session_state.form_variant = example["variant"]
+        st.session_state.form_km = example["km_driven"]
+        st.session_state.form_price = example["asking_price_inr"]
+        st.session_state.form_owners = example["owner_count"]
+        st.session_state.form_plate = example["registration_plate"]
+        st.session_state.price_error = None
+        st.session_state.checked_listing = example
+        sync_compare_from_listing(example)
 
 
-def main() -> None:
-    specs = get_specs()
-    market_df = get_market_data()
-    apply_pending_example()
-    init_state(specs)
+def render_result(listing: dict[str, Any], target_slot: Any) -> None:
+    analysis = analyze_car(**listing)
+    price_eval = analysis["price_evaluation"]
+    breakdown = analysis["price_breakdown"]
+    odo = analysis["odometer_and_wear"]
+    blr = analysis["blr_suitability"]
+    car_spec = analysis["specs"]
+    tco = analysis["tco_3yr"]
+    rto = analysis["rto_penalty"]
 
-    st.title("Should you buy this used car?")
-    st.caption("Built for Bengaluru buyers · Estimate from simulated data, not real listings.")
+    fair_price = price_eval["fair_price_inr"]
+    ask_price = price_eval["asking_price_inr"]
+    rollback_risk = odo["odometer_rollback_risk"]
+    ratio = ask_price / max(1, fair_price)
 
-    tab_eval, tab_compare, tab_find = st.tabs(["Check a car", "Compare two", "Find a car"])
+    if rollback_risk == "High":
+        headline = "Pause and verify mileage before paying."
+        tone = "error"
+    elif ratio < 0.75:
+        headline = "Suspiciously cheap. Check for a scam, damage or a typo."
+        tone = "warning"
+    elif ratio > 2.0:
+        headline = "Way above estimate — double-check the price or walk away."
+        tone = "error"
+    elif price_eval["deal_status"] in ("Great Deal", "Fair Price"):
+        headline = "Price looks reasonable. Inspect before paying."
+        tone = "success"
+    else:
+        headline = "Asking above estimate. Negotiate or walk away."
+        tone = "warning"
 
-    with tab_eval:
-        include_lux = st.toggle("Include luxury brands (BMW, Audi, Mercedes)", key="include_luxury_form")
-        models = sorted_model_keys(specs, include_luxury=include_lux)
-        if st.session_state.form_model not in models:
-            st.session_state.form_model = models[0]
-
-        pt = MODEL_POWERTRAINS.get(st.session_state.form_model, DEFAULT_POWERTRAIN)
-
-        with st.form("check_car_form"):
-            c1, c2, c3 = st.columns([2, 1, 1])
-            with c1:
-                model = st.selectbox(
-                    "Car model",
-                    models,
-                    key="form_model",
-                    format_func=lambda m: f"{specs[m]['brand']} {m}",
-                )
-            with c2:
-                year = st.selectbox("Year (2014–2025)", list(range(2025, 2013, -1)), key="form_year")
-            with c3:
-                variant = st.selectbox("Variant", ["Base", "Mid", "Top End"], key="form_variant")
-
-            c4, c5, c6, c7 = st.columns(4)
-            with c4:
-                km_driven = st.number_input("Odometer (km)", min_value=1000, max_value=250000, step=1000, key="form_km")
-            with c5:
-                asking_price = st.number_input(
-                    "Asking price (₹, leave 0 for estimate)",
-                    min_value=0,
-                    max_value=12000000,
-                    step=10000,
-                    key="form_price",
-                )
-            with c6:
-                fuel_type = st.selectbox("Fuel", pt["fuels"], key="fuel_choice")
-            with c7:
-                transmission = st.selectbox("Gearbox", pt["gearboxes"], key="tx_choice")
-
-            c8, c9, c10 = st.columns(3)
-            with c8:
-                owner_count = st.selectbox("Owners", [1, 2, 3], format_func=lambda o: f"{o} owner", key="form_owners")
-            with c9:
-                plate_choice = st.selectbox("Registration", ["KA (Same state)", "Out-of-state plate"], key="form_plate")
-            with c10:
-                daily_commute_km = st.slider("Daily commute (km)", 5, 60, 20)
-
-            b1, b2 = st.columns([1, 1])
-            submitted = b1.form_submit_button("Check this car", type="primary", use_container_width=True)
-            example_clicked = b2.form_submit_button("Try an example", use_container_width=True)
-
-        if example_clicked:
-            st.session_state._load_example = True
-            st.rerun()
-
-        if submitted:
-            base_est = int(round(specs[model].get("base_price_inr", 1000000) * 0.55 / 10000) * 10000)
-            effective_price = int(asking_price) if int(asking_price) >= 100000 else max(150000, base_est)
-            st.session_state.checked_listing = {
-                "model": model,
-                "variant": variant,
-                "year": int(year),
-                "km_driven": int(km_driven),
-                "fuel_type": fuel_type,
-                "transmission": transmission,
-                "owner_count": int(owner_count),
-                "asking_price_inr": effective_price,
-                "daily_commute_km": int(daily_commute_km),
-                "registration_plate": "KA" if plate_choice.startswith("KA") else "Non-KA (DL / MH / TN / Other)",
-            }
-
-        listing = st.session_state.checked_listing
-        if not listing:
-            st.info("Enter a car above and click **Check this car**, or click **Try an example**.")
-            return
-
-        analysis = analyze_car(**listing)
-        price_eval = analysis["price_evaluation"]
-        breakdown = analysis["price_breakdown"]
-        odo = analysis["odometer_and_wear"]
-        blr = analysis["blr_suitability"]
-        car_spec = analysis["specs"]
-        tco = analysis["tco_3yr"]
-        rto = analysis["rto_penalty"]
-
-        fair_price = price_eval["fair_price_inr"]
-        ask_price = price_eval["asking_price_inr"]
-        rollback_risk = odo["odometer_rollback_risk"]
-
-        if rollback_risk == "High":
-            headline = "Pause and verify mileage before paying."
-            tone = "error"
-        elif price_eval["deal_status"] in ("Great Deal", "Fair Price"):
-            headline = "Price looks reasonable. Inspect before paying."
-            tone = "success"
-        else:
-            headline = "Asking above estimate. Negotiate or walk away."
-            tone = "warning"
-
+    with target_slot.container():
         top_left, top_right = st.columns([1, 2.4])
         with top_left:
             img_url = fetch_car_image_url(car_spec["brand"], listing["model"], listing["year"])
@@ -439,7 +393,7 @@ def main() -> None:
                 f"{listing['km_driven']:,} km · {listing['fuel_type']} · {listing['transmission']} · "
                 f"Ground clearance: {car_spec['ground_clearance_mm']} mm\n\n"
                 f"- **Meter tampering risk:** {rollback_risk} ({odo['avg_km_per_year']:,.0f} km/yr)\n"
-                f"- **Bengaluru road fit:** {blr['verdict']}"
+                f"- **Bengaluru road fit:** {plain_blr_verdict(blr['verdict'])}"
             )
 
         if rto["is_non_ka"]:
@@ -477,9 +431,11 @@ def main() -> None:
             st.caption("Insurance not included. Depreciation is excluded so you aren't double-counting the car price.")
 
         with st.expander("See the maths"):
+            st.write(f"- Starting estimate: {format_inr(breakdown.get('base_price_inr', fair_price))}")
             for row in breakdown["factors"][:-1]:
                 if row["impact_inr"] != 0:
                     st.write(f"- {plain_label(row['label'])}: {format_inr(row['impact_inr'])}")
+            st.write(f"- **Final estimate:** {format_inr(fair_price)}")
             st.plotly_chart(build_tco_bar(tco), use_container_width=True)
 
         if analysis["alternatives"]:
@@ -488,8 +444,98 @@ def main() -> None:
                 alt_df = pd.DataFrame(analysis["alternatives"])
                 alt_df["Model"] = alt_df["brand"] + " " + alt_df["model"]
                 alt_df["Est. Price"] = alt_df["price_inr"].map(format_inr)
-                alt_df["Ground clearance"] = alt_df["ground_clearance_mm"].map(lambda x: f"{x} mm")
-                st.dataframe(alt_df[["Model", "year", "fuel_type", "transmission", "Ground clearance", "Est. Price"]], use_container_width=True, hide_index=True)
+                alt_df["Spec"] = alt_df["year"].astype(str) + " · " + alt_df["fuel_type"] + " · " + alt_df["transmission"]
+                st.dataframe(alt_df[["Model", "Spec", "Est. Price"]], use_container_width=True, hide_index=True)
+
+
+def main() -> None:
+    specs = get_specs()
+    market_df = get_market_data()
+    apply_pending_example()
+    init_state(specs)
+
+    st.title("Should you buy this used car?")
+    st.caption("Built for Bengaluru buyers · Estimate from simulated data, not real listings.")
+
+    tab_eval, tab_compare, tab_find = st.tabs(["Check a car", "Compare two", "Find a car"])
+
+    with tab_eval:
+        verdict_slot = st.empty()
+
+        include_lux = st.toggle("Include luxury brands (BMW, Audi, Mercedes)", key="include_luxury_form")
+        models = sorted_model_keys(specs, include_luxury=include_lux)
+        if st.session_state.form_model not in models:
+            st.session_state.form_model = models[0]
+
+        # Model selector sits above the form so fuel & gearbox update immediately
+        c_top1, c_top2, c_top3 = st.columns([2, 1, 1])
+        with c_top1:
+            model = st.selectbox(
+                "Car model",
+                models,
+                key="form_model",
+                format_func=lambda m: f"{specs[m]['brand']} {m}",
+            )
+        with c_top2:
+            year = st.selectbox("Year (2014–2025)", list(range(2025, 2013, -1)), key="form_year")
+        with c_top3:
+            variant = st.selectbox("Variant", ["Base", "Mid", "Top End"], key="form_variant")
+
+        pt = MODEL_POWERTRAINS.get(model, DEFAULT_POWERTRAIN)
+
+        with st.form("check_car_form"):
+            c4, c5, c6, c7 = st.columns(4)
+            with c4:
+                km_driven = st.number_input("Odometer (km)", min_value=1000, max_value=250000, step=1000, key="form_km")
+            with c5:
+                asking_price = st.number_input("Asking price (₹, min ₹1,00,000)", min_value=0, max_value=50000000, step=10000, key="form_price")
+            with c6:
+                fuel_type = st.selectbox("Fuel", pt["fuels"], key=f"fuel_{model}")
+            with c7:
+                transmission = st.selectbox("Gearbox", pt["gearboxes"], key=f"tx_{model}")
+
+            c8, c9, c10 = st.columns(3)
+            with c8:
+                owner_count = st.selectbox("Owners", [1, 2, 3], format_func=lambda o: f"{o} owner", key="form_owners")
+            with c9:
+                plate_choice = st.selectbox("Registration", ["Same State", "Out-of-State"], key="form_plate")
+            with c10:
+                daily_commute_km = st.slider("Daily commute (km)", 5, 60, 20)
+
+            b1, b2 = st.columns([1, 1])
+            submitted = b1.form_submit_button("Check this car", type="primary", use_container_width=True)
+            example_clicked = b2.form_submit_button("Try an example", use_container_width=True)
+
+        if example_clicked:
+            st.session_state._load_example = True
+            st.rerun()
+
+        if submitted:
+            if int(asking_price) < 100000:
+                st.session_state.price_error = "Please enter an asking price of at least ₹1,00,000."
+            else:
+                st.session_state.price_error = None
+                listing_new = {
+                    "model": model,
+                    "variant": variant,
+                    "year": int(year),
+                    "km_driven": int(km_driven),
+                    "fuel_type": fuel_type,
+                    "transmission": transmission,
+                    "owner_count": int(owner_count),
+                    "asking_price_inr": int(asking_price),
+                    "daily_commute_km": int(daily_commute_km),
+                    "registration_plate": "Same State" if plate_choice == "Same State" else "Out-of-State",
+                }
+                st.session_state.checked_listing = listing_new
+                sync_compare_from_listing(listing_new)
+
+        if st.session_state.price_error:
+            verdict_slot.error(st.session_state.price_error)
+        elif st.session_state.checked_listing:
+            render_result(st.session_state.checked_listing, verdict_slot)
+        else:
+            verdict_slot.info("Pick a car above and click **Check this car**, or click **Try an example**.")
 
     with tab_compare:
         st.subheader("Compare two cars")
@@ -503,39 +549,73 @@ def main() -> None:
             "owner_count": 1,
             "asking_price_inr": 870000,
             "daily_commute_km": 20,
-            "registration_plate": "KA",
+            "registration_plate": "Same State",
         }
-        safe_price_a = max(100000, int(base_a["asking_price_inr"]))
         all_models = sorted_model_keys(specs, include_luxury=True)
+        if "cmp_ma" not in st.session_state:
+            st.session_state.cmp_ma = base_a["model"] if base_a["model"] in all_models else all_models[0]
+        if "cmp_ya" not in st.session_state:
+            st.session_state.cmp_ya = int(base_a["year"])
+        if "cmp_kma" not in st.session_state:
+            st.session_state.cmp_kma = int(base_a["km_driven"])
+        if "cmp_pa" not in st.session_state:
+            st.session_state.cmp_pa = max(100000, int(base_a["asking_price_inr"]))
+
         ca, cb = st.columns(2)
         with ca:
-            st.markdown("**Car A (carried over from your check)**")
-            ma = st.selectbox("Model A", all_models, index=all_models.index(base_a["model"]) if base_a["model"] in all_models else 0, key="cmp_ma")
-            ya = st.number_input("Year A", 2014, 2025, base_a["year"], key="cmp_ya")
-            kma = st.number_input("KM A", 1000, 250000, base_a["km_driven"], 1000, key="cmp_kma")
-            pa = st.number_input("Price A (₹)", 100000, 12000000, safe_price_a, 10000, key="cmp_pa")
+            st.markdown("**Car A (synced with your check)**")
+            ma = st.selectbox("Model A", all_models, key="cmp_ma")
+            ya = st.number_input("Year A", 2014, 2025, key="cmp_ya")
+            kma = st.number_input("KM A", 1000, 250000, 1000, key="cmp_kma")
+            pa = st.number_input("Price A (₹)", 100000, 50000000, 10000, key="cmp_pa")
             img_a = fetch_car_image_url(specs[ma]["brand"], ma, int(ya))
             if img_a:
-                st.image(img_a, caption=f"{specs[ma]['brand']} {ma} (representative image)", use_container_width=True)
+                st.image(img_a, width=220, caption="Representative image")
         with cb:
             st.markdown("**Car B**")
             default_b = all_models.index("Nexon") if "Nexon" in all_models else 0
             mb = st.selectbox("Model B", all_models, index=default_b, key="cmp_mb")
             yb = st.number_input("Year B", 2014, 2025, 2021, key="cmp_yb")
             kmb = st.number_input("KM B", 1000, 250000, 42000, 1000, key="cmp_kmb")
-            pb = st.number_input("Price B (₹)", 100000, 12000000, 960000, 10000, key="cmp_pb")
+            pb = st.number_input("Price B (₹)", 100000, 50000000, 960000, 10000, key="cmp_pb")
             img_b = fetch_car_image_url(specs[mb]["brand"], mb, int(yb))
             if img_b:
-                st.image(img_b, caption=f"{specs[mb]['brand']} {mb} (representative image)", use_container_width=True)
+                st.image(img_b, width=220, caption="Representative image")
 
-        resa = analyze_car(model=ma, variant="Mid", year=int(ya), km_driven=int(kma), fuel_type=base_a["fuel_type"], transmission=base_a["transmission"], owner_count=1, asking_price_inr=int(pa), daily_commute_km=20, registration_plate="KA")
-        resb = analyze_car(model=mb, variant="Mid", year=int(yb), km_driven=int(kmb), fuel_type="Petrol", transmission="Automatic", owner_count=1, asking_price_inr=int(pb), daily_commute_km=20, registration_plate="KA")
+        resa = analyze_car(
+            model=ma,
+            variant=base_a["variant"],
+            year=int(ya),
+            km_driven=int(kma),
+            fuel_type=base_a["fuel_type"],
+            transmission=base_a["transmission"],
+            owner_count=base_a["owner_count"],
+            asking_price_inr=int(pa),
+            daily_commute_km=20,
+            registration_plate="Same State",
+        )
+        resb = analyze_car(
+            model=mb,
+            variant="Mid",
+            year=int(yb),
+            km_driven=int(kmb),
+            fuel_type="Petrol",
+            transmission="Automatic",
+            owner_count=1,
+            asking_price_inr=int(pb),
+            daily_commute_km=20,
+            registration_plate="Same State",
+        )
 
         diff_a = resa["price_evaluation"]["price_diff_pct"]
         diff_b = resb["price_evaluation"]["price_diff_pct"]
+        both_overpriced = diff_a > 15 and diff_b > 15
         cheaper = f"{specs[ma]['brand']} {ma}" if diff_a <= diff_b else f"{specs[mb]['brand']} {mb}"
         higher_gc = f"{specs[ma]['brand']} {ma}" if resa["specs"]["ground_clearance_mm"] >= resb["specs"]["ground_clearance_mm"] else f"{specs[mb]['brand']} {mb}"
-        st.info(f"**Takeaway:** {cheaper} is priced better against its estimate; {higher_gc} has more ground clearance for rough roads.")
+        if both_overpriced:
+            st.warning(f"**Takeaway:** Both cars are priced above estimate; {cheaper} is less overpriced, and {higher_gc} has more ground clearance.")
+        else:
+            st.info(f"**Takeaway:** {cheaper} is priced better against its estimate; {higher_gc} has more ground clearance for rough roads.")
 
         st.dataframe(
             pd.DataFrame([
@@ -567,8 +647,8 @@ def main() -> None:
             out = recs.copy()
             out["Model"] = out["brand"] + " " + out["model"] + " (" + out["variant"] + ")"
             out["Est. Price"] = out["selling_price_inr"].map(format_inr)
-            out["Ground clearance"] = out["ground_clearance_mm"].map(lambda x: f"{x} mm")
-            st.dataframe(out[["Model", "year", "seats", "fuel_type", "transmission", "Ground clearance", "Est. Price"]], use_container_width=True, hide_index=True)
+            out["Spec"] = out["year"].astype(str) + " · " + out["seats"].astype(str) + " seats · " + out["fuel_type"] + " · " + out["transmission"]
+            st.dataframe(out[["Model", "Spec", "Est. Price"]], use_container_width=True, hide_index=True)
 
 
 if __name__ == "__main__":
