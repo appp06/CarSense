@@ -565,9 +565,9 @@ def main() -> None:
         with ca:
             st.markdown("**Car A (synced with your check)**")
             ma = st.selectbox("Model A", all_models, key="cmp_ma")
-            ya = st.number_input("Year A", 2014, 2025, key="cmp_ya")
-            kma = st.number_input("KM A", 1000, 250000, 1000, key="cmp_kma")
-            pa = st.number_input("Price A (₹)", 100000, 50000000, 10000, key="cmp_pa")
+            ya = st.number_input("Year A", min_value=2014, max_value=2025, step=1, key="cmp_ya")
+            kma = st.number_input("KM A", min_value=1000, max_value=250000, step=1000, key="cmp_kma")
+            pa = st.number_input("Price A (₹)", min_value=100000, max_value=50000000, step=10000, key="cmp_pa")
             img_a = fetch_car_image_url(specs[ma]["brand"], ma, int(ya))
             if img_a:
                 st.image(img_a, width=220, caption="Representative image")
@@ -575,9 +575,9 @@ def main() -> None:
             st.markdown("**Car B**")
             default_b = all_models.index("Nexon") if "Nexon" in all_models else 0
             mb = st.selectbox("Model B", all_models, index=default_b, key="cmp_mb")
-            yb = st.number_input("Year B", 2014, 2025, 2021, key="cmp_yb")
-            kmb = st.number_input("KM B", 1000, 250000, 42000, 1000, key="cmp_kmb")
-            pb = st.number_input("Price B (₹)", 100000, 50000000, 960000, 10000, key="cmp_pb")
+            yb = st.number_input("Year B", min_value=2014, max_value=2025, value=2021, step=1, key="cmp_yb")
+            kmb = st.number_input("KM B", min_value=1000, max_value=250000, value=42000, step=1000, key="cmp_kmb")
+            pb = st.number_input("Price B (₹)", min_value=100000, max_value=50000000, value=960000, step=10000, key="cmp_pb")
             img_b = fetch_car_image_url(specs[mb]["brand"], mb, int(yb))
             if img_b:
                 st.image(img_b, width=220, caption="Representative image")
