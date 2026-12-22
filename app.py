@@ -50,7 +50,7 @@ BRAND_LOGOS: dict[str, str] = {
     "Audi": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Audi-Logo_2016.svg/120px-Audi-Logo_2016.svg.png",
 }
 
-# Realistic per-model options (includes Honda City Diesel for 2014-2025 range)
+# Realistic per-model options (includes Honda City Diesel; Glanza & Punch as Petrol/CNG)
 MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
     "Thar": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
     "Bolero": {"fuels": ["Diesel"], "gearboxes": ["Manual"]},
@@ -59,6 +59,8 @@ MODEL_POWERTRAINS: dict[str, dict[str, list[str]]] = {
     "WagonR": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
     "Swift": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
     "Baleno": {"fuels": ["Petrol"], "gearboxes": ["Manual", "Automatic"]},
+    "Glanza": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
+    "Punch": {"fuels": ["Petrol", "CNG"], "gearboxes": ["Manual", "Automatic"]},
     "Brezza": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
     "City": {"fuels": ["Petrol", "Diesel"], "gearboxes": ["Manual", "Automatic"]},
     "Amaze": {"fuels": ["Petrol", "Diesel", "CNG"], "gearboxes": ["Manual", "Automatic"]},
@@ -151,8 +153,21 @@ def fetch_car_image_url(brand: str, model: str, year: int | None = None) -> str 
 
 
 def is_valid_powertrain(model: str, fuel: str, gearbox: str) -> bool:
+    if fuel == "CNG" and gearbox == "Automatic":
+        return False
+    if model == "City" and fuel == "Diesel" and gearbox == "Automatic":
+        return False
     pt = MODEL_POWERTRAINS.get(model, DEFAULT_POWERTRAIN)
     return fuel in pt["fuels"] and gearbox in pt["gearboxes"]
+
+
+def default_powertrain_for_model(model: str) -> tuple[str, str]:
+    pt = MODEL_POWERTRAINS.get(model, DEFAULT_POWERTRAIN)
+    for fuel in pt["fuels"]:
+        for gearbox in pt["gearboxes"]:
+            if is_valid_powertrain(model, fuel, gearbox):
+                return fuel, gearbox
+    return "Petrol", "Manual"
 
 
 def recommend_cars(
@@ -252,8 +267,8 @@ def build_tco_bar(tco: dict[str, Any]) -> go.Figure:
 
 def plain_label(label: str) -> str:
     replacements = {
+        "Odometer Reading": "Mileage adjustment",
         "Odometer": "Mileage vs. age",
-        "Odometer Reading": "Lower km than usual",
         "GC": "Ground clearance",
         "Trim": "Variant",
         "Rollback risk": "Meter tampering risk",
@@ -430,17 +445,22 @@ def render_result(listing: dict[str, Any]) -> None:
         st.caption("Insurance not included. Depreciation is excluded so you aren't double-counting the car price.")
 
     with st.expander("See the maths"):
-        st.write(f"- Starting estimate: {format_inr(breakdown.get('base_price_inr', fair_price))}")
+        base_val = breakdown.get("baseline_price_inr", breakdown.get("base_price_inr", fair_price))
+        st.write(f"- Starting estimate: {format_inr(base_val)}")
         for row in breakdown["factors"][:-1]:
             if row["impact_inr"] != 0:
                 st.write(f"- {plain_label(row['label'])}: {format_inr(row['impact_inr'])}")
         st.write(f"- **Final estimate:** {format_inr(fair_price)}")
         st.plotly_chart(build_tco_bar(tco), use_container_width=True)
 
-    if analysis["alternatives"]:
+    alts = [
+        a for a in analysis.get("alternatives", [])
+        if is_valid_powertrain(a["model"], a["fuel_type"], a["transmission"])
+    ]
+    if alts:
         with st.container(border=True):
             st.subheader("Other models to search for")
-            alt_df = pd.DataFrame(analysis["alternatives"])
+            alt_df = pd.DataFrame(alts)
             alt_df["Model"] = alt_df["brand"] + " " + alt_df["model"]
             alt_df["Est. Price"] = alt_df["price_inr"].map(format_inr)
             alt_df["Spec"] = alt_df["year"].astype(str) + " · " + alt_df["fuel_type"] + " · " + alt_df["transmission"]
@@ -464,7 +484,6 @@ def main() -> None:
         if st.session_state.form_model not in models:
             st.session_state.form_model = models[0]
 
-        # Model selector sits above the form so fuel & gearbox update immediately
         c_top1, c_top2, c_top3 = st.columns([2, 1, 1])
         with c_top1:
             model = st.selectbox(
@@ -510,6 +529,8 @@ def main() -> None:
         if submitted:
             if int(asking_price) < 100000:
                 st.session_state.price_error = "Please enter an asking price of at least ₹1,00,000."
+            elif not is_valid_powertrain(model, fuel_type, transmission):
+                st.session_state.price_error = f"{specs[model]['brand']} {model} isn't offered in {fuel_type} {transmission}."
             else:
                 st.session_state.price_error = None
                 listing_new = {
@@ -563,6 +584,12 @@ def main() -> None:
         with ca:
             st.markdown("**Car A (synced with your check)**")
             ma = st.selectbox("Model A", all_models, key="cmp_ma")
+            fuel_a, tx_a = (
+                (base_a["fuel_type"], base_a["transmission"])
+                if ma == base_a["model"] and is_valid_powertrain(ma, base_a["fuel_type"], base_a["transmission"])
+                else default_powertrain_for_model(ma)
+            )
+            st.caption(f"Assumed spec: {fuel_a} · {tx_a}")
             ya = st.number_input("Year A", min_value=2014, max_value=2025, step=1, key="cmp_ya")
             kma = st.number_input("KM A", min_value=1000, max_value=250000, step=1000, key="cmp_kma")
             pa = st.number_input("Price A (₹)", min_value=100000, max_value=50000000, step=10000, key="cmp_pa")
@@ -573,6 +600,8 @@ def main() -> None:
             st.markdown("**Car B**")
             default_b = all_models.index("Nexon") if "Nexon" in all_models else 0
             mb = st.selectbox("Model B", all_models, index=default_b, key="cmp_mb")
+            fuel_b, tx_b = default_powertrain_for_model(mb)
+            st.caption(f"Assumed spec: {fuel_b} · {tx_b}")
             yb = st.number_input("Year B", min_value=2014, max_value=2025, value=2021, step=1, key="cmp_yb")
             kmb = st.number_input("KM B", min_value=1000, max_value=250000, value=42000, step=1000, key="cmp_kmb")
             pb = st.number_input("Price B (₹)", min_value=100000, max_value=50000000, value=960000, step=10000, key="cmp_pb")
@@ -585,8 +614,8 @@ def main() -> None:
             variant=base_a["variant"],
             year=int(ya),
             km_driven=int(kma),
-            fuel_type=base_a["fuel_type"],
-            transmission=base_a["transmission"],
+            fuel_type=fuel_a,
+            transmission=tx_a,
             owner_count=base_a["owner_count"],
             asking_price_inr=int(pa),
             daily_commute_km=20,
@@ -597,20 +626,26 @@ def main() -> None:
             variant="Mid",
             year=int(yb),
             km_driven=int(kmb),
-            fuel_type="Petrol",
-            transmission="Automatic",
+            fuel_type=fuel_b,
+            transmission=tx_b,
             owner_count=1,
             asking_price_inr=int(pb),
             daily_commute_km=20,
             registration_plate="Same State",
         )
 
+        fair_a = resa["price_evaluation"]["fair_price_inr"]
+        fair_b = resb["price_evaluation"]["fair_price_inr"]
         diff_a = resa["price_evaluation"]["price_diff_pct"]
         diff_b = resb["price_evaluation"]["price_diff_pct"]
+        suspiciously_cheap = (int(pa) < 0.75 * fair_a) or (int(pb) < 0.75 * fair_b)
         both_overpriced = diff_a > 15 and diff_b > 15
         cheaper = f"{specs[ma]['brand']} {ma}" if diff_a <= diff_b else f"{specs[mb]['brand']} {mb}"
         higher_gc = f"{specs[ma]['brand']} {ma}" if resa["specs"]["ground_clearance_mm"] >= resb["specs"]["ground_clearance_mm"] else f"{specs[mb]['brand']} {mb}"
-        if both_overpriced:
+
+        if suspiciously_cheap:
+            st.warning("**Takeaway:** Verify this price first — at least one car is more than 25% below its estimate (check for scams, damage, or a typo).")
+        elif both_overpriced:
             st.warning(f"**Takeaway:** Both cars are priced above estimate; {cheaper} is less overpriced, and {higher_gc} has more ground clearance.")
         else:
             st.info(f"**Takeaway:** {cheaper} is priced better against its estimate; {higher_gc} has more ground clearance for rough roads.")
@@ -618,7 +653,7 @@ def main() -> None:
         st.dataframe(
             pd.DataFrame([
                 {"Metric": "Asking price", "Car A": format_inr(pa), "Car B": format_inr(pb)},
-                {"Metric": "Estimated fair price", "Car A": format_inr(resa["price_evaluation"]["fair_price_inr"]), "Car B": format_inr(resb["price_evaluation"]["fair_price_inr"])},
+                {"Metric": "Estimated fair price", "Car A": format_inr(fair_a), "Car B": format_inr(fair_b)},
                 {"Metric": "Ground clearance", "Car A": f"{resa['specs']['ground_clearance_mm']} mm", "Car B": f"{resb['specs']['ground_clearance_mm']} mm"},
                 {"Metric": "Meter tampering risk", "Car A": resa["odometer_and_wear"]["odometer_rollback_risk"], "Car B": resb["odometer_and_wear"]["odometer_rollback_risk"]},
             ]),
